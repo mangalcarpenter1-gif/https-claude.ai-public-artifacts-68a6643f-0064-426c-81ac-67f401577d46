@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The IPO Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Serif+4:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#14213D;
+    --navy-deep:#0D1830;
+    --paper:#F3ECDC;
+    --paper-dim:#E9E0CB;
+    --ink:#241C15;
+    --ink-soft:#5B5040;
+    --gold:#C99A3A;
+    --gold-soft:#E4C978;
+    --red:#A13D2B;
+    --green:#2F6B4F;
+    --rule:#C9BEA0;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--navy);
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(201,154,58,0.08), transparent 40%),
+      radial-gradient(circle at 90% 80%, rgba(201,154,58,0.06), transparent 45%);
+    font-family:'Source Serif 4', serif;
+    color:var(--ink);
+    padding:32px 16px 60px;
+    min-height:100vh;
+  }
+  .sheet{
+    max-width:880px;
+    margin:0 auto;
+    background:var(--paper);
+    border:1px solid var(--rule);
+    box-shadow:0 30px 60px rgba(0,0,0,0.35), 0 2px 0 rgba(255,255,255,0.4) inset;
+    position:relative;
+    padding:0;
+  }
+  .sheet::before{
+    content:"";
+    position:absolute; inset:10px;
+    border:1px solid rgba(36,28,21,0.15);
+    pointer-events:none;
+  }
+  header{
+    padding:34px 40px 22px;
+    border-bottom:2px solid var(--ink);
+    display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap;
+  }
+  .masthead h1{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:38px;
+    letter-spacing:0.01em;
+    margin:0;
+    line-height:1;
+  }
+  .masthead .sub{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:8px;
+  }
+  .edition{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    text-align:right;
+    line-height:1.6;
+  }
+  .entry-row{
+    display:flex; gap:0; align-items:stretch;
+    padding:26px 40px;
+    border-bottom:1px solid var(--rule);
+    background:var(--paper-dim);
+  }
+  .entry-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    color:var(--ink-soft);
+    display:flex;
+    align-items:center;
+    padding-right:14px;
+    white-space:nowrap;
+  }
+  #ipoInput{
+    flex:1;
+    font-family:'Source Serif 4', serif;
+    font-size:19px;
+    background:transparent;
+    border:none;
+    border-bottom:1px dashed var(--ink-soft);
+    padding:6px 8px;
+    color:var(--ink);
+    outline:none;
+  }
+  #ipoInput:focus{ border-bottom:1px solid var(--ink); }
+  #analyzeBtn{
+    margin-left:16px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    background:var(--ink);
+    color:var(--paper);
+    border:1px solid var(--ink);
+    padding:0 22px;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  #analyzeBtn:hover{ background:var(--navy); }
+  #analyzeBtn:disabled{ opacity:0.5; cursor:default; }
+
+  .body-area{ padding:0 40px 40px; position:relative; }
+  .status-line{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    padding:20px 0 0;
+    min-height:20px;
+  }
+  .dots::after{ content:"."; animation:dots 1.2s steps(1,end) infinite; }
+  @keyframes dots{ 0%{content:"."} 33%{content:".."} 66%{content:"..."} 100%{content:"."} }
+
+  .report{ display:none; }
+  .report.show{ display:block; }
+
+  .banner{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:22px 0 14px; border-bottom:1px solid var(--rule); margin-top:6px;
+    gap:20px; flex-wrap:wrap;
+  }
+  .company-name{ font-family:'Fraunces', serif; font-weight:600; font-size:26px; }
+  .company-meta{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--ink-soft); margin-top:6px; letter-spacing:0.02em;}
+
+  .stamp-wrap{ position:relative; width:150px; height:150px; flex-shrink:0; }
+  .stamp{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    transform:rotate(-11deg) scale(0.4);
+    opacity:0;
+    transition:transform .55s cubic-bezier(.2,1.4,.4,1), opacity .4s ease;
+  }
+  .stamp.show{ transform:rotate(-11deg) scale(1); opacity:1; }
+  .stamp svg{ width:150px; height:150px; }
+  .stamp-text{
+    font-family:'IBM Plex Mono', monospace;
+    font-weight:600;
+    text-transform:uppercase;
+  }
+
+  .grid-2{ display:grid; grid-template-columns:1.15fr 0.85fr; gap:28px; margin-top:22px; }
+  @media (max-width:640px){ .grid-2{ grid-template-columns:1fr; } }
+
+  .ledger-block{ margin-bottom:22px; }
+  .ledger-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; text-transform:uppercase; letter-spacing:0.12em;
+    color:var(--ink-soft);
+    border-bottom:1px solid var(--rule);
+    padding-bottom:6px; margin-bottom:10px;
+    display:flex; justify-content:space-between;
+  }
+  .kv-row{ display:flex; justify-content:space-between; padding:4px 0; font-size:14.5px; border-bottom:1px dotted var(--rule); }
+  .kv-row .k{ color:var(--ink-soft); }
+  .kv-row .v{ font-family:'IBM Plex Mono', monospace; font-size:13.5px; text-align:right; }
+
+  .bar-row{ margin:10px 0; }
+  .bar-label{ display:flex; justify-content:space-between; font-family:'IBM Plex Mono', monospace; font-size:11.5px; margin-bottom:3px; }
+  .bar-track{ height:8px; background:var(--paper-dim); border:1px solid var(--rule); position:relative; }
+  .bar-fill{ height:100%; background:var(--gold); }
+
+  .signal-row{ display:flex; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px dotted var(--rule); font-size:13.5px; }
+  .signal-mark{ font-family:'IBM Plex Mono', monospace; font-weight:600; width:24px; text-align:center; }
+  .signal-mark.pos{ color:var(--green); }
+  .signal-mark.neg{ color:var(--red); }
+  .signal-mark.neu{ color:var(--ink-soft); }
+
+  .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-top:6px; }
+  @media (max-width:640px){ .two-col{ grid-template-columns:1fr; } }
+  .col-title{ font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+  .col-title.pros{ color:var(--green); }
+  .col-title.cons{ color:var(--red); }
+  ul.plain{ list-style:none; margin:0; padding:0; }
+  ul.plain li{ padding:6px 0 6px 18px; position:relative; font-size:14.5px; border-bottom:1px dotted var(--rule); line-height:1.4; }
+  ul.plain.pros li::before{ content:"+"; position:absolute; left:0; color:var(--green); font-weight:600; }
+  ul.plain.cons li::before{ content:"–"; position:absolute; left:0; color:var(--red); font-weight:600; }
+
+  .flags{ margin-top:22px; }
+  .flag-item{ font-size:13.5px; padding:6px 0 6px 18px; position:relative; border-bottom:1px dotted var(--rule); }
+  .flag-item::before{ content:"!"; position:absolute; left:0; color:var(--red); font-weight:700; font-family:'IBM Plex Mono', monospace; }
+  .no-flags{ font-size:13px; color:var(--ink-soft); font-style:italic; }
+
+  .formula-note{
+    margin-top:24px; padding:14px 16px; background:var(--paper-dim); border:1px solid var(--rule);
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--ink-soft); line-height:1.6;
+  }
+  .formula-note b{ color:var(--ink); }
+
+  .disclaimer{
+    margin-top:22px; padding-top:16px; border-top:2px solid var(--ink);
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--ink-soft); line-height:1.7;
+  }
+  .error-box{
+    margin-top:20px; padding:16px 18px; border:1px solid var(--red); color:var(--red);
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px; background:rgba(161,61,43,0.06);
+  }
+  .source-note{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--ink-soft); margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div class="masthead">
+      <h1>The IPO Ledger</h1>
+      <div class="sub">A working dossier for mainboard &amp; SME issues on NSE/BSE</div>
+    </div>
+    <div class="edition" id="dateLine"></div>
+  </header>
+
+  <div class="entry-row">
+    <div class="entry-label">Entry —</div>
+    <input id="ipoInput" type="text" placeholder="Type the IPO / company name…" autocomplete="off">
+    <button id="analyzeBtn">Open File ▸</button>
+  </div>
+
+  <div class="body-area">
+    <div class="status-line" id="statusLine"></div>
+    <div class="error-box" id="errorBox" style="display:none;"></div>
+    <div class="report" id="report"></div>
+  </div>
+</div>
+
+<script>
+const dateLine = document.getElementById('dateLine');
+const today = new Date();
+dateLine.innerHTML = today.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) + '<br>Vol. I &middot; Desk: Primary Markets';
+
+const input = document.getElementById('ipoInput');
+const btn = document.getElementById('analyzeBtn');
+const statusLine = document.getElementById('statusLine');
+const errorBox = document.getElementById('errorBox');
+const report = document.getElementById('report');
+
+input.addEventListener('keydown', e => { if(e.key === 'Enter') runAnalysis(); });
+btn.addEventListener('click', runAnalysis);
+
+const SCHEMA_NOTE = `Return ONLY a single valid JSON object, no markdown fences, no commentary, matching exactly this shape:
+{
+ "found": boolean,
+ "notFoundReason": string (only if found=false, one sentence),
+ "company": string,
+ "sector": string,
+ "priceRange": string,
+ "lotSize": string,
+ "issueSize": string,
+ "openDate": string,
+ "closeDate": string,
+ "gmp": string,
+ "gmpTrend": "rising" | "falling" | "flat" | "unknown",
+ "subscription": { "qib": string, "nii": string, "retail": string, "overall": string },
+ "financials": { "revenueGrowth": string, "profitTrend": string, "debt": string },
+ "valuation": string,
+ "anchorInvestors": string,
+ "pros": [string, string, string up to 5],
+ "cons": [string, string, string up to 5],
+ "redFlags": [string, ...] (empty array if none found),
+ "signals": { "gmp": -1|0|1, "subscription": -1|0|1, "financials": -1|0|1, "valuation": -1|0|1, "anchors": -1|0|1, "redFlags": -1|0|1 },
+ "sourceNote": string (one sentence on data recency / where it came from)
+}
+Keep every string short (under 14 words) except notFoundReason and sourceNote. Base "signals" strictly on the data you found: 1 = favourable, 0 = neutral/mixed, -1 = unfavourable. If you cannot find real current data for this IPO on NSE/BSE, set found=false and explain briefly — do not invent numbers.`;
+
+async function runAnalysis(){
+  const name = input.value.trim();
+  if(!name){ input.focus(); return; }
+  btn.disabled = true;
+  errorBox.style.display = 'none';
+  report.classList.remove('show');
+  report.innerHTML = '';
+  statusLine.innerHTML = 'Pulling the file on <b>' + escapeHtml(name) + '</b><span class="dots"></span>';
+
+  try{
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: "You are a research assistant compiling factual, current data on an Indian stock market IPO (NSE/BSE mainboard or SME). Search the web for the most recent figures available. Be neutral and factual — you are compiling a dossier, not giving investment advice.",
+        messages: [{ role: "user", content: `IPO / company name: "${name}"\n\n${SCHEMA_NOTE}` }],
+        tools: [{ type: "web_search_20250305", name: "web_search" }]
+      })
+    });
+    const data = await resp.json();
+    const textBlock = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    const cleaned = textBlock.replace(/```json|```/g,'').trim();
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    if(!jsonMatch) throw new Error('No structured data returned.');
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    if(!parsed.found){
+      statusLine.innerHTML = '';
+      errorBox.style.display = 'block';
+      errorBox.textContent = 'No file found — ' + (parsed.notFoundReason || 'could not confirm this as a currently open or recent Indian IPO.') + ' Check the spelling, or try the full company name.';
+      return;
+    }
+    statusLine.innerHTML = '';
+    renderReport(parsed);
+  }catch(err){
+    statusLine.innerHTML = '';
+    errorBox.style.display = 'block';
+    errorBox.textContent = 'Could not complete the file: ' + err.message + '. Try again in a moment.';
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function pctFromSubscription(str){
+  if(!str) return 0;
+  const m = String(str).match(/([\d.]+)\s*x/i);
+  if(!m) return 0;
+  const v = parseFloat(m[1]);
+  return Math.max(4, Math.min(100, v * 12));
+}
+
+function signalRow(label, val){
+  const cls = val > 0 ? 'pos' : (val < 0 ? 'neg' : 'neu');
+  const mark = val > 0 ? '+' : (val < 0 ? '–' : '0');
+  return `<div class="signal-row"><span>${label}</span><span class="signal-mark ${cls}">${mark}</span></div>`;
+}
+
+function renderReport(d){
+  const sig = d.signals || {};
+  const keys = ['gmp','subscription','financials','valuation','anchors','redFlags'];
+  const sum = keys.reduce((a,k) => a + (Number(sig[k]) || 0), 0);
+
+  let verdictText, stampColor, stampRot;
+  if(sum >= 3){ verdictText = 'FAVOURABLE\nSIGNALS'; stampColor = 'var(--green)'; }
+  else if(sum <= -2){ verdictText = 'CAUTION\nADVISED'; stampColor = 'var(--red)'; }
+  else { verdictText = 'MIXED\nSIGNALS'; stampColor = 'var(--gold)'; }
+
+  const gmpFill = d.gmpTrend === 'rising' ? 85 : d.gmpTrend === 'flat' ? 50 : d.gmpTrend === 'falling' ? 20 : 35;
+  const sub = d.subscription || {};
+
+  report.innerHTML = `
+    <div class="banner">
+      <div>
+        <div class="company-name">${escapeHtml(d.company||'')}</div>
+        <div class="company-meta">${escapeHtml(d.sector||'—')} &nbsp;·&nbsp; ${escapeHtml(d.priceRange||'—')} &nbsp;·&nbsp; Lot: ${escapeHtml(d.lotSize||'—')}</div>
+        <div class="company-meta">Opens ${escapeHtml(d.openDate||'—')} &nbsp;→&nbsp; Closes ${escapeHtml(d.closeDate||'—')} &nbsp;·&nbsp; Issue size ${escapeHtml(d.issueSize||'—')}</div>
+      </div>
+      <div class="stamp-wrap">
+        <div class="stamp" id="stampEl">
+          <svg viewBox="0 0 150 150">
+            <circle cx="75" cy="75" r="68" fill="none" stroke="${stampColor}" stroke-width="3"/>
+            <circle cx="75" cy="75" r="60" fill="none" stroke="${stampColor}" stroke-width="1"/>
+            <text x="75" y="68" text-anchor="middle" class="stamp-text" font-size="15" fill="${stampColor}">${verdictText.split('\n')[0]}</text>
+            <text x="75" y="88" text-anchor="middle" class="stamp-text" font-size="15" fill="${stampColor}">${verdictText.split('\n')[1]}</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <div class="ledger-block">
+          <div class="ledger-title"><span>Grey Market Premium</span><span>${escapeHtml(d.gmp||'—')}</span></div>
+          <div class="bar-row">
+            <div class="bar-label"><span>Trend: ${escapeHtml(d.gmpTrend||'unknown')}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${gmpFill}%"></div></div>
+          </div>
+        </div>
+
+        <div class="ledger-block">
+          <div class="ledger-title"><span>Subscription (as last reported)</span></div>
+          <div class="bar-row"><div class="bar-label"><span>QIB</span><span>${escapeHtml(sub.qib||'—')}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pctFromSubscription(sub.qib)}%"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>NII</span><span>${escapeHtml(sub.nii||'—')}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pctFromSubscription(sub.nii)}%"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Retail</span><span>${escapeHtml(sub.retail||'—')}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pctFromSubscription(sub.retail)}%"></div></div></div>
+          <div class="bar-row"><div class="bar-label"><span>Overall</span><span>${escapeHtml(sub.overall||'—')}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pctFromSubscription(sub.overall)}%"></div></div></div>
+        </div>
+
+        <div class="ledger-block">
+          <div class="ledger-title"><span>Financials &amp; Valuation</span></div>
+          <div class="kv-row"><span class="k">Revenue growth</span><span class="v">${escapeHtml((d.financials||{}).revenueGrowth||'—')}</span></div>
+          <div class="kv-row"><span class="k">Profit trend</span><span class="v">${escapeHtml((d.financials||{}).profitTrend||'—')}</span></div>
+          <div class="kv-row"><span class="k">Debt level</span><span class="v">${escapeHtml((d.financials||{}).debt||'—')}</span></div>
+          <div class="kv-row"><span class="k">Valuation</span><span class="v">${escapeHtml(d.valuation||'—')}</span></div>
+          <div class="kv-row"><span class="k">Anchor investors</span><span class="v">${escapeHtml(d.anchorInvestors||'—')}</span></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="ledger-block">
+          <div class="ledger-title"><span>Signal Sheet</span><span>Σ = ${sum}</span></div>
+          ${signalRow('Grey market premium', sig.gmp)}
+          ${signalRow('Subscription demand', sig.subscription)}
+          ${signalRow('Financial health', sig.financials)}
+          ${signalRow('Valuation', sig.valuation)}
+          ${signalRow('Anchor investors', sig.anchors)}
+          ${signalRow('Red flags (absence of)', sig.redFlags)}
+        </div>
+        <div class="formula-note">
+          <b>How the stamp is decided:</b> each signal above is scored -1 / 0 / +1 from the researched
+          data. The six are simply summed (Σ). Σ ≥ 3 → "Favourable signals". Σ ≤ -2 → "Caution advised".
+          Anything between → "Mixed signals". This is a mechanical tally of public data, not a
+          recommendation — re-score it yourself if you'd weigh a factor differently.
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <div class="col-title pros">In favour</div>
+        <ul class="plain pros">${(d.pros||[]).map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul>
+      </div>
+      <div>
+        <div class="col-title cons">Against</div>
+        <ul class="plain cons">${(d.cons||[]).map(p=>`<li>${escapeHtml(p)}</li>`).join('')}</ul>
+      </div>
+    </div>
+
+    <div class="flags">
+      <div class="ledger-title"><span>Red Flags &amp; Risk Notes</span></div>
+      ${ (d.redFlags && d.redFlags.length) ? d.redFlags.map(f=>`<div class="flag-item">${escapeHtml(f)}</div>`).join('') : '<div class="no-flags">None surfaced in this pass — that does not mean none exist. Read the RHP\'s risk-factors section.</div>' }
+    </div>
+
+    <div class="source-note">${escapeHtml(d.sourceNote||'')}</div>
+
+    <div class="disclaimer">
+      This dossier is compiled from public data by an AI web search and may be incomplete, delayed, or
+      wrong — GMP and subscription figures move by the hour. It is informational only, not investment
+      advice or a recommendation to apply, and does not account for your finances, risk tolerance, or
+      goals. Read the RHP/prospectus and consider speaking with a SEBI-registered investment adviser
+      before applying.
+    </div>
+  `;
+  report.classList.add('show');
+  requestAnimationFrame(() => {
+    const s = document.getElementById('stampEl');
+    if(s) setTimeout(()=> s.classList.add('show'), 60);
+  });
+}
+</script>
+</body>
+</html>
